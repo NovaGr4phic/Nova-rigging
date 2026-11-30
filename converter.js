@@ -1,6 +1,7 @@
 // ===== تبدیل تکسچر آیتم به سه‌بعدی =====
 var scene, camera, renderer, controls, mesh;
 var imgData = null;
+var activeTexture = null;
 var originalCanvas = null;
 var resizedCanvas = null;
 var objData = null;
@@ -12,7 +13,7 @@ function initViewer() {
   camera = new THREE.PerspectiveCamera(50, v.clientWidth / v.clientHeight, 0.1, 10000);
   camera.position.set(20, 20, 30);
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setSize(v.clientWidth, v.clientHeight);
+  renderer.setSize(Math.max(1, v.clientWidth), Math.max(1, v.clientHeight));
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   v.appendChild(renderer.domElement);
   controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -32,9 +33,11 @@ function initViewer() {
   scene.add(grid);
   loop();
   window.addEventListener('resize', function() {
-    camera.aspect = v.clientWidth / v.clientHeight;
+    var width = Math.max(1, v.clientWidth);
+    var height = Math.max(1, v.clientHeight);
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    renderer.setSize(v.clientWidth, v.clientHeight);
+    renderer.setSize(width, height);
   });
 }
 
@@ -127,53 +130,63 @@ function build(data, thick, alphaTh, scale) {
   if (mesh) {
     scene.remove(mesh);
     mesh.geometry.dispose();
+    if (mesh.material.map) mesh.material.map.dispose();
     mesh.material.dispose();
     mesh = null;
   }
   var w = data.width, h = data.height, d = data.data;
   var texCanvas = originalCanvas;
-
-  // تکسچر دست‌نخورده - بدون کوچیک‌سازی
   resizedCanvas = texCanvas;
-  
-  var positions = [], uvs = [], normals = [], indices = [];
-  var vc = 0, fc = 0, voxc = 0;
-  var s = 0.5 * scale, z = (thick / 2) * scale;
 
+  var positions = [], uvs = [], normals = [], indices = [];
+  var vertexCount = 0, faceCount = 0, voxelCount = 0;
+  var half = 0.5 * scale, depth = (thick / 2) * scale;
   var faceVerts = [
-    [[-s,-s, z], [s,-s, z], [s,s, z], [-s,s, z]],
-    [[ s,-s,-z], [-s,-s,-z], [-s,s,-z], [ s,s,-z]],
-    [[-s, s, z], [s, s, z], [s, s,-z], [-s, s,-z]],
-    [[-s,-s,-z], [s,-s,-z], [s,-s, z], [-s,-s, z]],
-    [[ s,-s, z], [s,-s,-z], [s, s,-z], [ s, s, z]],
-    [[-s,-s,-z], [-s,-s, z], [-s, s, z], [-s, s,-z]]
+    [[-half,-half, depth], [half,-half, depth], [half,half, depth], [-half,half, depth]],
+    [[ half,-half,-depth], [-half,-half,-depth], [-half,half,-depth], [ half,half,-depth]],
+    [[-half, half, depth], [half, half, depth], [half, half,-depth], [-half, half,-depth]],
+    [[-half,-half,-depth], [half,-half,-depth], [half,-half, depth], [-half,-half, depth]],
+    [[ half,-half, depth], [half,-half,-depth], [half, half,-depth], [half, half, depth]],
+    [[-half,-half,-depth], [-half,-half, depth], [-half, half, depth], [-half, half,-depth]]
   ];
   var faceNorms = [[0,0,1],[0,0,-1],[0,1,0],[0,-1,0],[1,0,0],[-1,0,0]];
+  // هر وجه جانبی فقط وقتی ساخته می‌شود که همسایه‌ی همان سمت شفاف باشد.
+  var neighbor = [[0,0],[0,0], [0,-1], [0,1], [1,0], [-1,0]];
+
+  function isSolid(px, py) {
+    if (px < 0 || py < 0 || px >= w || py >= h) return false;
+    var alpha = d[(py * w + px) * 4 + 3];
+    return alpha > 0 && alpha >= alphaTh;
+  }
 
   for (var y = 0; y < h; y++) {
     for (var x = 0; x < w; x++) {
-      var i = (y * w + x) * 4;
-      var r = d[i] / 255, g = d[i+1] / 255, b = d[i+2] / 255, a = d[i+3];
-      if (a < alphaTh) continue;
-      voxc++;
+      var pixel = (y * w + x) * 4;
+      if (d[pixel + 3] === 0 || d[pixel + 3] < alphaTh) continue;
+      voxelCount++;
       var cx = (x - w / 2 + 0.5) * scale;
       var cy = ((h - y - 1) - h / 2 + 0.5) * scale;
       var u0 = x / w, u1 = (x + 1) / w;
       var v0 = 1 - (y + 1) / h, v1 = 1 - y / h;
+
       for (var f = 0; f < 6; f++) {
+        if (f >= 2) {
+          var nx = x + neighbor[f][0], ny = y + neighbor[f][1];
+          if (isSolid(nx, ny)) continue;
+        }
         for (var vi = 0; vi < 4; vi++) {
           positions.push(faceVerts[f][vi][0] + cx, faceVerts[f][vi][1] + cy, faceVerts[f][vi][2]);
           normals.push(faceNorms[f][0], faceNorms[f][1], faceNorms[f][2]);
         }
         uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
-        indices.push(vc, vc+1, vc+2, vc, vc+2, vc+3);
-        vc += 4; fc += 2;
+        indices.push(vertexCount, vertexCount+1, vertexCount+2, vertexCount, vertexCount+2, vertexCount+3);
+        vertexCount += 4;
+        faceCount += 2;
       }
     }
   }
 
-  if (voxc === 0) throw new Error('هیچ پیکسل غیرشفافی پیدا نشد!');
-
+  if (voxelCount === 0) throw new Error('هیچ پیکسل غیرشفافی پیدا نشد!');
   objData = { positions: positions, uvs: uvs, normals: normals, indices: indices };
 
   var geo = new THREE.BufferGeometry();
@@ -181,24 +194,30 @@ function build(data, thick, alphaTh, scale) {
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
+  geo.computeBoundingSphere();
 
-  var threeTex = new THREE.CanvasTexture(texCanvas);
-  threeTex.magFilter = THREE.NearestFilter;
-  threeTex.minFilter = THREE.NearestFilter;
-  var mat = new THREE.MeshLambertMaterial({ map: threeTex, side: THREE.DoubleSide });
+  activeTexture = new THREE.CanvasTexture(texCanvas);
+  activeTexture.magFilter = THREE.NearestFilter;
+  activeTexture.minFilter = THREE.NearestFilter;
+  activeTexture.generateMipmaps = false;
+  activeTexture.needsUpdate = true;
+  var mat = new THREE.MeshLambertMaterial({ map: activeTexture, transparent: true, alphaTest: 0.01, side: THREE.FrontSide });
   mesh = new THREE.Mesh(geo, mat);
   scene.add(mesh);
 
   var box = new THREE.Box3().setFromObject(mesh);
   var center = box.getCenter(new THREE.Vector3());
   var size = box.getSize(new THREE.Vector3());
-  var md = Math.max(size.x, size.y, size.z);
-  camera.position.set(center.x + md * 1.5, center.y + md * 1.5, center.z + md * 1.5);
+  var maxDim = Math.max(size.x, size.y, size.z, 1);
+  camera.position.set(center.x + maxDim * 1.5, center.y + maxDim * 1.5, center.z + maxDim * 1.5);
+  camera.near = Math.max(0.01, maxDim / 1000);
+  camera.far = Math.max(1000, maxDim * 20);
+  camera.updateProjectionMatrix();
   controls.target.copy(center);
   controls.update();
 
-  document.getElementById('vc').textContent = voxc.toLocaleString('fa-IR');
-  document.getElementById('fc').textContent = fc.toLocaleString('fa-IR');
+  document.getElementById('vc').textContent = voxelCount.toLocaleString('fa-IR');
+  document.getElementById('fc').textContent = faceCount.toLocaleString('fa-IR');
 }
 
 function generateOBJ() {
@@ -259,6 +278,7 @@ function setupReset() {
     if (mesh) {
       scene.remove(mesh);
       mesh.geometry.dispose();
+      if (mesh.material.map) mesh.material.map.dispose();
       mesh.material.dispose();
       mesh = null;
     }

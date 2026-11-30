@@ -3,6 +3,9 @@ var ZIP_URL = 'https://novagr4phic.github.io/Nova-rigging/items.zip';
 var TEXTURE_DATABASE = [];
 var ZIP_LOADED = false;
 var LOADING = false;
+var SEARCH_PAGE_SIZE = 120;
+var SEARCH_MATCHES = [];
+var SEARCH_RENDERED = 0;
 
 function loadFromZip() {
   if (LOADING) return;
@@ -26,7 +29,6 @@ function loadFromZip() {
 
       zip.forEach(function(path, file) {
         if (!path.toLowerCase().endsWith('.png')) return;
-        if (count >= 2000) return;
         count++;
 
         var p = file.async('blob').then(function(blob) {
@@ -81,8 +83,16 @@ function doSearch() {
     return;
   }
 
+  SEARCH_MATCHES = found;
+  SEARCH_RENDERED = 0;
   results.innerHTML = '';
-  found.slice(0, 60).forEach(function(item) {
+  renderSearchPage();
+}
+
+function renderSearchPage() {
+  var results = document.getElementById('results');
+  var page = SEARCH_MATCHES.slice(SEARCH_RENDERED, SEARCH_RENDERED + SEARCH_PAGE_SIZE);
+  page.forEach(function(item) {
     var div = document.createElement('div');
     div.className = 'result-item';
 
@@ -114,7 +124,24 @@ function doSearch() {
 
     results.appendChild(div);
   });
+  SEARCH_RENDERED += page.length;
+  var oldMore = document.getElementById('searchMore');
+  if (oldMore) oldMore.remove();
+  if (SEARCH_RENDERED < SEARCH_MATCHES.length) {
+    var more = document.createElement('button');
+    more.id = 'searchMore';
+    more.className = 'search-more';
+    more.type = 'button';
+    more.textContent = 'نمایش موارد بیشتر (' + SEARCH_RENDERED + ' از ' + SEARCH_MATCHES.length + ')';
+    more.onclick = renderSearchPage;
+    results.appendChild(more);
+  }
 }
+
+// آزادسازی حافظه‌ی تصاویر موقت هنگام خروج از صفحه
+window.addEventListener('beforeunload', function() {
+  TEXTURE_DATABASE.forEach(function(item) { URL.revokeObjectURL(item.url); });
+});
 
 // ===== جستجوی خودکار (Live Search) =====
 function setupLiveSearch() {
