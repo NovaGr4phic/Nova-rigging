@@ -1,5 +1,5 @@
 
-// ===== Nova Armor Rig - repaired texture preview and export =====
+// ===== Nova Armor Rig - Final Texture Loading Fix =====
 
 var ARMOR_ZIP_URL = 'https://novagr4phic.github.io/Nova-rigging/armors_textures.zip';
 var ARMOR_GLTF_URL = 'https://novagr4phic.github.io/Nova-rigging/Di_armor.gltf';
@@ -33,62 +33,261 @@ function loadArmorTextures() {
   armorZipLoading = true;
   updateArmorStatus('در حال بارگذاری تکسچرهای آرمور...');
 
-  fetch(ARMOR_ZIP_URL)
-    .then(function(response) {
-      if (!response.ok) {
-        throw new Error('دانلود فایل تکسچر ناموفق بود (' + response.status + ')');
+  function clearArmorTextures() {
+    armorObjectUrls.forEach(function(url) {
+      URL.revokeObjectURL(url);
+    });
+
+    armorObjectUrls = [];
+    armorBaseTextures = {};
+    armorTrimTextures = {};
+    armorPaletteTextures = {};
+  }
+
+  function storeArmorTexture(path, blob) {
+    var parts = path.split('/');
+    var folder = parts[parts.length - 2];
+    var filename = parts[parts.length - 1].replace(/\.png$/i, '');
+
+    var url = URL.createObjectURL(blob);
+    armorObjectUrls.push(url);
+
+    if (folder === 'armors') {
+      armorBaseTextures[filename] = url;
+    } else if (folder === 'trims') {
+      armorTrimTextures[filename] = url;
+    } else if (folder === 'color pallets') {
+      armorPaletteTextures[filename] = url;
+    }
+  }
+
+  function validateArmorTextures() {
+    var baseCount = Object.keys(armorBaseTextures).filter(function(name) {
+      return /_1$/.test(name);
+    }).length;
+
+    var trimCount = Object.keys(armorTrimTextures).length;
+    var paletteCount = Object.keys(armorPaletteTextures).length;
+
+    if (baseCount < 8 || trimCount < 36 || paletteCount < 17) {
+      throw new Error(
+        'فایل‌های تکسچر ناقص دریافت شدند (آرمور: ' +
+        baseCount + '، تریم: ' + trimCount +
+        '، متریال: ' + paletteCount + ')'
+      );
+    }
+  }
+
+  function finishArmorLoading() {
+    validateArmorTextures();
+
+    armorZipLoaded = true;
+    armorZipLoading = false;
+
+    renderArmorBaseList();
+    renderArmorTrimList();
+    renderArmorPaletteList();
+
+    updateArmorStatus('آرمور، تریم و متریال رو انتخاب کن');
+
+    if (armorViewerStarted) {
+      loadArmorGltf();
+    }
+  }
+
+  function loadIndividualTextures() {
+    var base = new URL('.', ARMOR_ZIP_URL).href;
+
+    var files = [
+      'armors_textures/armors/chain_1.png',
+      'armors_textures/armors/chain_2.png',
+      'armors_textures/armors/chainmail_baby.png',
+      'armors_textures/armors/cloth_1.png',
+      'armors_textures/armors/cloth_2.png',
+      'armors_textures/armors/copper_1.png',
+      'armors_textures/armors/copper_2.png',
+      'armors_textures/armors/copper_baby.png',
+      'armors_textures/armors/diamond_1.png',
+      'armors_textures/armors/diamond_2.png',
+      'armors_textures/armors/diamond_baby.png',
+      'armors_textures/armors/elytra.png',
+      'armors_textures/armors/gold_1.png',
+      'armors_textures/armors/gold_2.png',
+      'armors_textures/armors/gold_baby.png',
+      'armors_textures/armors/iron_1.png',
+      'armors_textures/armors/iron_2.png',
+      'armors_textures/armors/iron_baby.png',
+      'armors_textures/armors/netherite_1.png',
+      'armors_textures/armors/netherite_2.png',
+      'armors_textures/armors/netherite_baby.png',
+      'armors_textures/armors/turtle_1.png',
+      'armors_textures/armors/turtle_scute_baby.png',
+
+      'armors_textures/color%20pallets/amethyst.png',
+      'armors_textures/color%20pallets/copper.png',
+      'armors_textures/color%20pallets/copper_darker.png',
+      'armors_textures/color%20pallets/diamond.png',
+      'armors_textures/color%20pallets/diamond_darker.png',
+      'armors_textures/color%20pallets/emerald.png',
+      'armors_textures/color%20pallets/gold.png',
+      'armors_textures/color%20pallets/gold_darker.png',
+      'armors_textures/color%20pallets/iron.png',
+      'armors_textures/color%20pallets/iron_darker.png',
+      'armors_textures/color%20pallets/lapis.png',
+      'armors_textures/color%20pallets/netherite.png',
+      'armors_textures/color%20pallets/netherite_darker.png',
+      'armors_textures/color%20pallets/quartz.png',
+      'armors_textures/color%20pallets/redstone.png',
+      'armors_textures/color%20pallets/resin.png',
+      'armors_textures/color%20pallets/trim_palette.png',
+
+      'armors_textures/trims/bolt.png',
+      'armors_textures/trims/bolt_leggings.png',
+      'armors_textures/trims/coast.png',
+      'armors_textures/trims/coast_leggings.png',
+      'armors_textures/trims/dune.png',
+      'armors_textures/trims/dune_leggings.png',
+      'armors_textures/trims/eye.png',
+      'armors_textures/trims/eye_leggings.png',
+      'armors_textures/trims/flow.png',
+      'armors_textures/trims/flow_leggings.png',
+      'armors_textures/trims/host.png',
+      'armors_textures/trims/host_leggings.png',
+      'armors_textures/trims/raiser.png',
+      'armors_textures/trims/raiser_leggings.png',
+      'armors_textures/trims/rib.png',
+      'armors_textures/trims/rib_leggings.png',
+      'armors_textures/trims/sentry.png',
+      'armors_textures/trims/sentry_leggings.png',
+      'armors_textures/trims/shaper.png',
+      'armors_textures/trims/shaper_leggings.png',
+      'armors_textures/trims/silence.png',
+      'armors_textures/trims/silence_leggings.png',
+      'armors_textures/trims/snout.png',
+      'armors_textures/trims/snout_leggings.png',
+      'armors_textures/trims/spire.png',
+      'armors_textures/trims/spire_leggings.png',
+      'armors_textures/trims/tide.png',
+      'armors_textures/trims/tide_leggings.png',
+      'armors_textures/trims/vex.png',
+      'armors_textures/trims/vex_leggings.png',
+      'armors_textures/trims/ward.png',
+      'armors_textures/trims/ward_leggings.png',
+      'armors_textures/trims/wayfinder.png',
+      'armors_textures/trims/wayfinder_leggings.png',
+      'armors_textures/trims/wild.png',
+      'armors_textures/trims/wild_leggings.png'
+    ];
+
+    var index = 0;
+
+    function loadBatch() {
+      var batch = files.slice(index, index + 8);
+      index += 8;
+
+      if (!batch.length) {
+        return Promise.resolve();
       }
-      return response.blob();
-    })
-    .then(function(blob) {
-      return JSZip.loadAsync(blob);
-    })
-    .then(function(zip) {
-      var jobs = [];
 
-      zip.forEach(function(path, file) {
-        if (file.dir || !/\.png$/i.test(path)) return;
-
-        var parts = path.split('/');
-        var folder = parts[parts.length - 2];
-        var filename = parts[parts.length - 1].replace(/\.png$/i, '');
-
-        jobs.push(
-          file.async('blob').then(function(data) {
-            var url = URL.createObjectURL(data);
-            armorObjectUrls.push(url);
-
-            if (folder === 'armors') {
-              armorBaseTextures[filename] = url;
-            } else if (folder === 'trims') {
-              armorTrimTextures[filename] = url;
-            } else if (folder === 'color pallets') {
-              armorPaletteTextures[filename] = url;
+      return Promise.all(batch.map(function(path) {
+        return fetch(base + path)
+          .then(function(response) {
+            if (!response.ok) {
+              throw new Error(
+                'دریافت تصویر ناموفق بود (' +
+                response.status + '): ' + path
+              );
             }
+
+            return response.blob();
           })
-        );
-      });
+          .then(function(blob) {
+            storeArmorTexture(decodeURIComponent(path), blob);
+          });
+      })).then(loadBatch);
+    }
 
-      return Promise.all(jobs);
+    return loadBatch();
+  }
+
+  function loadZipTextures() {
+    var ZipLibrary = window.JSZip ||
+      (typeof JSZip !== 'undefined' ? JSZip : null);
+
+    if (!ZipLibrary || typeof ZipLibrary.loadAsync !== 'function') {
+      return Promise.reject(
+        new Error('کتابخانه JSZip در دسترس نیست')
+      );
+    }
+
+    return fetch(ARMOR_ZIP_URL)
+      .then(function(response) {
+        if (!response.ok) {
+          throw new Error(
+            'دانلود فایل ZIP ناموفق بود (' + response.status + ')'
+          );
+        }
+
+        return response.blob();
+      })
+      .then(function(blob) {
+        return ZipLibrary.loadAsync(blob);
+      })
+      .then(function(zip) {
+        var jobs = [];
+
+        zip.forEach(function(path, file) {
+          if (file.dir || !/\.png$/i.test(path)) return;
+
+          jobs.push(
+            file.async('blob').then(function(blob) {
+              storeArmorTexture(path, blob);
+            })
+          );
+        });
+
+        return Promise.all(jobs);
+      })
+      .then(validateArmorTextures);
+  }
+
+  loadZipTextures()
+    .catch(function(error) {
+      console.warn(
+        'Armor ZIP loading failed; switching to direct PNG loading:',
+        error
+      );
+
+      clearArmorTextures();
+      updateArmorStatus('در حال بارگذاری مستقیم تکسچرهای آرمور...');
+
+      return loadIndividualTextures();
     })
-    .then(function() {
-      armorZipLoaded = true;
-      armorZipLoading = false;
-
-      renderArmorBaseList();
-      renderArmorTrimList();
-      renderArmorPaletteList();
-
-      updateArmorStatus('آرمور، تریم و متریال رو انتخاب کن');
-
-      if (armorViewerStarted) {
-        loadArmorGltf();
-      }
-    })
+    .then(finishArmorLoading)
     .catch(function(error) {
       armorZipLoading = false;
+      armorZipLoaded = false;
+
       console.error('Armor texture loading failed:', error);
-      updateArmorStatus('خطا در بارگذاری تکسچرها: ' + error.message);
+      clearArmorTextures();
+
+      [
+        'armorBaseList',
+        'armorTrimList',
+        'armorPaletteList'
+      ].forEach(function(id) {
+        var list = armorEl(id);
+
+        if (list) {
+          list.innerHTML =
+            '<div class="no-result-mini">بارگذاری ناموفق بود</div>';
+        }
+      });
+
+      updateArmorStatus(
+        'خطا در بارگذاری آرمور: ' +
+        (error && error.message ? error.message : String(error))
+      );
     });
 }
 
@@ -575,322 +774,4 @@ function applyArmorSelection() {
 
   updateArmorStatus('در حال ساخت پیش‌نمایش تکسچر...');
 
-  var mainBase = armorBaseTextures[selectedArmorBase + '_1'];
-
-  var legBase =
-    armorBaseTextures[selectedArmorBase + '_2'] || mainBase;
-
-  var mainTrim = selectedArmorTrim
-    ? armorTrimTextures[selectedArmorTrim]
-    : null;
-
-  var legTrim = selectedArmorTrim
-    ? armorTrimTextures[selectedArmorTrim + '_leggings']
-    : null;
-
-  var palette = selectedArmorPalette
-    ? armorPaletteTextures[selectedArmorPalette]
-    : null;
-
-  Promise.all([
-    compositeArmorTexture(mainBase, mainTrim, palette),
-    compositeArmorTexture(legBase, legTrim, palette)
-  ])
-    .then(function(canvases) {
-      if (token !== armorApplyToken) return;
-
-      if (armorGltfLoaded) {
-        replaceArmorMaterialMap(0, canvases[1]);
-        replaceArmorMaterialMap(1, canvases[0]);
-      }
-
-      updateArmorStatus('پیش‌نمایش به‌روزرسانی شد');
-    })
-    .catch(function(error) {
-      if (token !== armorApplyToken) return;
-
-      console.error(error);
-
-      updateArmorStatus(
-        'خطا در ساخت پیش‌نمایش: ' + error.message
-      );
-    });
-}
-
-function replaceArmorMaterialMap(materialIndex, canvas) {
-  var materials = armorMaterialSlots[materialIndex] || [];
-
-  if (!materials.length) {
-    console.warn('Armor material slot not found:', materialIndex);
-    return;
-  }
-
-  var texture = new THREE.CanvasTexture(canvas);
-
-  texture.flipY = false;
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
-  texture.encoding = THREE.sRGBEncoding;
-
-  materials.forEach(function(material) {
-    if (material.map && material.map !== texture) {
-      material.map.dispose();
-    }
-
-    material.map = texture;
-    material.alphaTest = 0.05;
-    material.transparent = false;
-    material.side = THREE.DoubleSide;
-    material.needsUpdate = true;
-  });
-}
-
-function updateArmorInfo() {
-  var base = armorEl('armorBaseName');
-  var trim = armorEl('armorTrimName');
-  var palette = armorEl('armorPaletteName');
-
-  if (base) {
-    base.textContent = selectedArmorBase || '-';
-  }
-
-  if (trim) {
-    trim.textContent = selectedArmorTrim || '-';
-  }
-
-  if (palette) {
-    palette.textContent = selectedArmorPalette || '-';
-  }
-}
-
-function updateArmorStatus(message) {
-  var status = armorEl('armorStatus');
-
-  if (!status) return;
-
-  status.textContent = message;
-  status.classList.remove('active');
-}
-
-function downloadArmorRig() {
-  if (!selectedArmorBase) {
-    alert('اول یک آرمور پایه انتخاب کن!');
-    return;
-  }
-
-  var button = armorEl('armorDlBtn');
-
-  if (button) {
-    button.disabled = true;
-  }
-
-  updateArmorStatus('در حال آماده‌سازی فایل‌های خروجی...');
-
-  var mainBase = armorBaseTextures[selectedArmorBase + '_1'];
-
-  var legBase =
-    armorBaseTextures[selectedArmorBase + '_2'] || mainBase;
-
-  var mainTrim = selectedArmorTrim
-    ? armorTrimTextures[selectedArmorTrim]
-    : null;
-
-  var legTrim = selectedArmorTrim
-    ? armorTrimTextures[selectedArmorTrim + '_leggings']
-    : null;
-
-  var palette = selectedArmorPalette
-    ? armorPaletteTextures[selectedArmorPalette]
-    : null;
-
-  Promise.all([
-    compositeArmorTexture(mainBase, mainTrim, palette),
-    compositeArmorTexture(legBase, legTrim, palette)
-  ])
-    .then(function(canvases) {
-      return Promise.all([
-        canvasToBlob(canvases[0]),
-        canvasToBlob(canvases[1])
-      ]);
-    })
-    .then(function(blobs) {
-      return fetch(ARMOR_GLTF_URL)
-        .then(function(response) {
-          if (!response.ok) {
-            throw new Error('دانلود مدل GLTF ناموفق بود');
-          }
-
-          return response.json();
-        })
-        .then(function(gltf) {
-          if (!gltf.images || gltf.images.length < 2) {
-            throw new Error(
-              'ساختار تکسچرهای مدل GLTF معتبر نیست'
-            );
-          }
-
-          gltf.images[0].uri = 'texture_leggings.png';
-          gltf.images[0].mimeType = 'image/png';
-
-          gltf.images[1].uri = 'texture_main.png';
-          gltf.images[1].mimeType = 'image/png';
-
-          var zip = new JSZip();
-
-          zip.file('model.gltf', JSON.stringify(gltf));
-          zip.file('texture_main.png', blobs[0]);
-          zip.file('texture_leggings.png', blobs[1]);
-
-          return zip.generateAsync({
-            type: 'blob',
-            compression: 'DEFLATE',
-            compressionOptions: {
-              level: 6
-            }
-          });
-        });
-    })
-    .then(function(blob) {
-      var url = URL.createObjectURL(blob);
-
-      var anchor = document.createElement('a');
-
-      anchor.href = url;
-      anchor.download =
-        'nova-rigs-' + selectedArmorBase + '-armor.zip';
-
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-
-      setTimeout(function() {
-        URL.revokeObjectURL(url);
-      }, 2000);
-
-      updateArmorStatus('فایل ZIP آرمور آماده و دانلود شد');
-    })
-    .catch(function(error) {
-      console.error('Armor export failed:', error);
-
-      updateArmorStatus(
-        'خطا در خروجی گرفتن: ' + error.message
-      );
-
-      alert('خطا در ساخت ZIP: ' + error.message);
-    })
-    .finally(function() {
-      if (button) {
-        button.disabled = !selectedArmorBase;
-      }
-    });
-}
-
-function resetArmor() {
-  selectedArmorBase = null;
-  selectedArmorTrim = null;
-  selectedArmorPalette = null;
-
-  [
-    'armorBaseList',
-    'armorTrimList',
-    'armorPaletteList'
-  ].forEach(function(id) {
-    var list = armorEl(id);
-
-    if (list) {
-      markArmorChoice(list, null);
-    }
-  });
-
-  currentArmorScale = 1;
-
-  var slider = armorEl('armorScale');
-  var value = armorEl('asv');
-
-  if (slider) {
-    slider.value = '1';
-  }
-
-  if (value) {
-    value.textContent = '1.0';
-  }
-
-  if (armorMesh) {
-    armorMesh.scale.setScalar(1);
-  }
-
-  updateArmorInfo();
-  applyArmorSelection();
-}
-
-function setupArmorScale() {
-  var slider = armorEl('armorScale');
-  var value = armorEl('asv');
-
-  if (!slider) return;
-
-  slider.addEventListener('input', function() {
-    currentArmorScale = Math.max(
-      0.1,
-      parseFloat(slider.value) || 1
-    );
-
-    if (value) {
-      value.textContent = currentArmorScale.toFixed(1);
-    }
-
-    if (armorMesh) {
-      armorMesh.scale.setScalar(currentArmorScale);
-    }
-  });
-}
-
-
-function setupArmorButtons() {
-  var download = armorEl('armorDlBtn');
-  var reset = armorEl('armorResetBtn');
-  var resetView = armorEl('armorResetViewBtn');
-
-  if (download) {
-    download.addEventListener('click', downloadArmorRig);
-  }
-
-  if (reset) {
-    reset.addEventListener('click', resetArmor);
-  }
-
-  if (resetView) {
-    resetView.addEventListener('click', function() {
-      if (!armorCurrentBox || !armorCamera || !armorControls) {
-        return;
-      }
-
-      var center = armorCurrentBox.center;
-      var distance = armorCurrentBox.maxDim * 1.8;
-
-      armorCamera.position.set(
-        center.x + distance,
-        center.y + distance * 0.45,
-        center.z + distance
-      );
-
-      armorControls.target.copy(center);
-      armorControls.update();
-    });
-  }
-}
-
-setupArmorScale();
-setupArmorButtons();
-loadArmorTextures();
-
-window.addEventListener('beforeunload', function() {
-  armorObjectUrls.forEach(function(url) {
-    URL.revokeObjectURL(url);
-  });
-
-  if (armorRenderFrame) {
-    cancelAnimationFrame(armorRenderFrame);
-  }
-});
+  var mainBase = armorBaseText
