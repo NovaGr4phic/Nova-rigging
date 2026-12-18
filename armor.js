@@ -846,10 +846,51 @@ function setupArmorScale() {
   });
 }
 
+
 function setupArmorButtons() {
   var download = armorEl('armorDlBtn');
   var reset = armorEl('armorResetBtn');
   var resetView = armorEl('armorResetViewBtn');
 
   if (download) {
-    download.addEventListener('click', downloadArmo
+    download.addEventListener('click', downloadArmorRig);
+  }
+
+  if (reset) {
+    reset.addEventListener('click', resetArmor);
+  }
+
+  if (resetView) {
+    resetView.addEventListener('click', function() {
+      if (!armorCurrentBox || !armorCamera || !armorControls) {
+        return;
+      }
+
+      var center = armorCurrentBox.center;
+      var distance = armorCurrentBox.maxDim * 1.8;
+
+      armorCamera.position.set(
+        center.x + distance,
+        center.y + distance * 0.45,
+        center.z + distance
+      );
+
+      armorControls.target.copy(center);
+      armorControls.update();
+    });
+  }
+}
+
+setupArmorScale();
+setupArmorButtons();
+loadArmorTextures();
+
+window.addEventListener('beforeunload', function() {
+  armorObjectUrls.forEach(function(url) {
+    URL.revokeObjectURL(url);
+  });
+
+  if (armorRenderFrame) {
+    cancelAnimationFrame(armorRenderFrame);
+  }
+});
