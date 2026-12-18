@@ -1,84 +1,105 @@
-// ===== Nova Rigs tab initialization fix =====
+
 (function () {
   'use strict';
 
   function resizeViewer(name) {
-    var fn = window[name];
+    if (typeof window[name] !== 'function') return;
 
-    if (typeof fn === 'function') {
-      try {
-        fn();
-      } catch (error) {
-        console.warn(name + ' failed:', error);
-      }
+    try {
+      window[name]();
+    } catch (error) {
+      console.error(name + ':', error);
     }
   }
 
-  function activateTab(tabName) {
-    var name = String(tabName || '').toLowerCase();
+  function activateTab(name) {
+    if (!['item', 'block', 'armor'].includes(name)) return;
 
-    if (
-      name.indexOf('armor') !== -1 ||
-      name.indexOf('آرمور') !== -1
-    ) {
-      if (typeof window.initArmorViewer === 'function') {
-        window.initArmorViewer();
-      } else if (
-        typeof window.loadArmorTextures === 'function'
-      ) {
-        window.loadArmorTextures();
-      }
+    var panel = document.getElementById('tab-' + name);
 
-      setTimeout(function() {
-        resizeViewer('resizeArmorViewer');
-      }, 80);
+    if (!panel) {
+      console.error('Tab panel not found:', name);
+      return;
     }
 
-    if (name.indexOf('item') !== -1) {
-      setTimeout(function() {
-        resizeViewer('resizeItemViewer');
-      }, 80);
-    }
+    document.querySelectorAll('.tabs .tab[data-tab]').forEach(function(tab) {
+      var active = tab.getAttribute('data-tab') === name;
 
-    if (name.indexOf('block') !== -1) {
-      setTimeout(function() {
-        resizeViewer('resizeBlockViewer');
-      }, 80);
-    }
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+    });
+
+    document.querySelectorAll('.tab-content').forEach(function(content) {
+      content.classList.toggle(
+        'active',
+        content.id === 'tab-' + name
+      );
+    });
+
+    requestAnimationFrame(function() {
+      requestAnimationFrame(function() {
+        if (name === 'item') {
+          resizeViewer('resizeItemViewer');
+        }
+
+        if (name === 'block') {
+          resizeViewer('resizeBlockViewer');
+        }
+
+        if (name === 'armor') {
+          if (typeof window.initArmorViewer === 'function') {
+            window.initArmorViewer();
+          }
+
+          resizeViewer('resizeArmorViewer');
+        }
+      });
+    });
   }
-
-  window.activateNovaRigTab = activateTab;
 
   document.addEventListener('click', function(event) {
-    var button = event.target && event.target.closest
-      ? event.target.closest(
-          '[data-tab], [data-bs-target], .tab-btn, .tab-button, .nav-link'
-        )
-      : null;
+    var button = event.target.closest &&
+      event.target.closest('.tabs .tab[data-tab]');
 
     if (!button) return;
 
-    var target =
-      button.getAttribute('data-tab') ||
-      button.getAttribute('data-bs-target') ||
-      button.getAttribute('href') ||
-      '';
+    event.preventDefault();
+    activateTab(button.getAttribute('data-tab'));
+  });
 
-    var label =
-      (button.textContent || '') + ' ' + target;
+  window.activateNovaRigTab = activateTab;
 
-    if (/armor|آرمور/i.test(label)) {
-      activateTab('armor');
-    } else if (/item|آیتم/i.test(label)) {
-      activateTab('item');
-    } else if (/block|بلاک/i.test(label)) {
-      activateTab('block');
+  window.addEventListener('resize', function() {
+    var active = document.querySelector('.tab-content.active');
+
+    if (!active) return;
+
+    if (active.id === 'tab-item') {
+      resizeViewer('resizeItemViewer');
+    }
+
+    if (active.id === 'tab-block') {
+      resizeViewer('resizeBlockViewer');
+    }
+
+    if (active.id === 'tab-armor') {
+      resizeViewer('resizeArmorViewer');
     }
   });
 
-  window.addEventListener('resize', function() {
-    resizeViewer('resizeArmorViewer');
-    resizeViewer('resizeItemViewer');
-    resizeViewer('resizeBlockViewer');
-  });
+  function initialize() {
+    var active = document.querySelector(
+      '.tabs .tab.active[data-tab]'
+    );
+
+    activateTab(
+      active ? active.getAttribute('data-tab') : 'item'
+    );
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initialize);
+  } else {
+    initialize();
+  }
 })();
