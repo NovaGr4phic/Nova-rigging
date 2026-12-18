@@ -1,4 +1,6 @@
+
 // ===== Nova Armor Rig - repaired texture preview and export =====
+
 var ARMOR_ZIP_URL = 'https://novagr4phic.github.io/Nova-rigging/armors_textures.zip';
 var ARMOR_GLTF_URL = 'https://novagr4phic.github.io/Nova-rigging/Di_armor.gltf';
 
@@ -15,7 +17,6 @@ var armorScene, armorCamera, armorRenderer, armorControls;
 var armorMesh = null;
 var armorMaterialSlots = {};
 var armorCurrentBox = null;
-var armorCurrentTextureUrls = [];
 var currentArmorScale = 1;
 var selectedArmorBase = null;
 var selectedArmorTrim = null;
@@ -91,7 +92,6 @@ function loadArmorTextures() {
     });
 }
 
-// Initialize viewer after Armor tab becomes visible.
 function initArmorViewer() {
   armorViewerStarted = true;
 
@@ -167,7 +167,6 @@ function loadArmorGltf() {
 
   loader.load(
     ARMOR_GLTF_URL,
-
     function(gltf) {
       armorMesh = gltf.scene;
       armorMesh.scale.setScalar(currentArmorScale);
@@ -175,8 +174,6 @@ function loadArmorGltf() {
 
       armorScene.add(armorMesh);
 
-      // Material 0 = leggings.
-      // Material 1 = main armor.
       armorMaterialSlots = {};
 
       armorMesh.traverse(function(object) {
@@ -201,12 +198,8 @@ function loadArmorGltf() {
               : null;
 
           if (materialIndex === null) {
-            // Fallback for loaders without parser associations.
-            materialIndex = (
-              object.name === 'Body' ||
-              object.name === 'Right Leg' ||
-              object.name === 'Left Leg'
-            ) ? 0 : 1;
+            var keys = Object.keys(armorMaterialSlots);
+            materialIndex = keys.length ? Number(keys[0]) : 0;
           }
 
           if (!armorMaterialSlots[materialIndex]) {
@@ -249,9 +242,7 @@ function loadArmorGltf() {
         'مدل آرمور آماده است؛ یک آرمور انتخاب کن'
       );
     },
-
     undefined,
-
     function(error) {
       console.error('Armor GLTF load failed:', error);
       updateArmorStatus('خطا در بارگذاری مدل سه‌بعدی آرمور');
@@ -291,6 +282,7 @@ function resizeArmorViewer() {
 
 function renderArmorBaseList() {
   var list = armorEl('armorBaseList');
+
   if (!list) return;
 
   var names = Object.keys(armorBaseTextures)
@@ -327,6 +319,7 @@ function renderArmorBaseList() {
 
 function renderArmorTrimList() {
   var list = armorEl('armorTrimList');
+
   if (!list) return;
 
   var names = Object.keys(armorTrimTextures)
@@ -345,11 +338,7 @@ function renderArmorTrimList() {
         selectedArmorTrim =
           selectedArmorTrim === name ? null : name;
 
-        markArmorChoice(
-          list,
-          selectedArmorTrim ? item : null
-        );
-
+        markArmorChoice(list, selectedArmorTrim ? item : null);
         updateArmorInfo();
         applyArmorSelection();
       }
@@ -365,6 +354,7 @@ function renderArmorTrimList() {
 
 function renderArmorPaletteList() {
   var list = armorEl('armorPaletteList');
+
   if (!list) return;
 
   var names = Object.keys(armorPaletteTextures)
@@ -383,11 +373,7 @@ function renderArmorPaletteList() {
         selectedArmorPalette =
           selectedArmorPalette === name ? null : name;
 
-        markArmorChoice(
-          list,
-          selectedArmorPalette ? item : null
-        );
-
+        markArmorChoice(list, selectedArmorPalette ? item : null);
         updateArmorInfo();
         applyArmorSelection();
       }
@@ -448,7 +434,6 @@ function loadArmorImage(url) {
   });
 }
 
-// Trim PNGs are grayscale masks.
 function compositeArmorTexture(baseUrl, trimUrl, paletteUrl) {
   return Promise.all([
     loadArmorImage(baseUrl),
@@ -471,10 +456,9 @@ function compositeArmorTexture(baseUrl, trimUrl, paletteUrl) {
     canvas.width = width;
     canvas.height = height;
 
-    var ctx = canvas.getContext(
-      '2d',
-      { willReadFrequently: true }
-    );
+    var ctx = canvas.getContext('2d', {
+      willReadFrequently: true
+    });
 
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(base, 0, 0);
@@ -485,31 +469,24 @@ function compositeArmorTexture(baseUrl, trimUrl, paletteUrl) {
       trimCanvas.width = width;
       trimCanvas.height = height;
 
-      var trimCtx = trimCanvas.getContext(
-        '2d',
-        { willReadFrequently: true }
-      );
+      var trimCtx = trimCanvas.getContext('2d', {
+        willReadFrequently: true
+      });
 
       trimCtx.imageSmoothingEnabled = false;
       trimCtx.drawImage(trim, 0, 0, width, height);
 
-      var baseData = ctx.getImageData(
-        0, 0, width, height
-      );
-
-      var maskData = trimCtx.getImageData(
-        0, 0, width, height
-      );
+      var baseData = ctx.getImageData(0, 0, width, height);
+      var maskData = trimCtx.getImageData(0, 0, width, height);
 
       var paletteCanvas = document.createElement('canvas');
 
       paletteCanvas.width = 8;
       paletteCanvas.height = 1;
 
-      var paletteCtx = paletteCanvas.getContext(
-        '2d',
-        { willReadFrequently: true }
-      );
+      var paletteCtx = paletteCanvas.getContext('2d', {
+        willReadFrequently: true
+      });
 
       paletteCtx.drawImage(palette, 0, 0, 8, 1);
 
@@ -517,11 +494,7 @@ function compositeArmorTexture(baseUrl, trimUrl, paletteUrl) {
         0, 0, 8, 1
       ).data;
 
-      for (
-        var i = 0;
-        i < baseData.data.length;
-        i += 4
-      ) {
+      for (var i = 0; i < baseData.data.length; i += 4) {
         var alpha = maskData.data[i + 3];
 
         if (!alpha) continue;
@@ -572,16 +545,13 @@ function compositeArmorTexture(baseUrl, trimUrl, paletteUrl) {
 
 function canvasToBlob(canvas) {
   return new Promise(function(resolve, reject) {
-    canvas.toBlob(
-      function(blob) {
-        if (blob) {
-          resolve(blob);
-        } else {
-          reject(new Error('ساخت PNG ناموفق بود'));
-        }
-      },
-      'image/png'
-    );
+    canvas.toBlob(function(blob) {
+      if (blob) {
+        resolve(blob);
+      } else {
+        reject(new Error('ساخت PNG ناموفق بود'));
+      }
+    }, 'image/png');
   });
 }
 
@@ -605,8 +575,7 @@ function applyArmorSelection() {
 
   updateArmorStatus('در حال ساخت پیش‌نمایش تکسچر...');
 
-  var mainBase =
-    armorBaseTextures[selectedArmorBase + '_1'];
+  var mainBase = armorBaseTextures[selectedArmorBase + '_1'];
 
   var legBase =
     armorBaseTextures[selectedArmorBase + '_2'] || mainBase;
@@ -621,11 +590,7 @@ function applyArmorSelection() {
 
   var palette = selectedArmorPalette
     ? armorPaletteTextures[selectedArmorPalette]
-    : (
-        selectedArmorTrim
-          ? armorPaletteTextures['trim_palette']
-          : null
-      );
+    : null;
 
   Promise.all([
     compositeArmorTexture(mainBase, mainTrim, palette),
@@ -656,10 +621,7 @@ function replaceArmorMaterialMap(materialIndex, canvas) {
   var materials = armorMaterialSlots[materialIndex] || [];
 
   if (!materials.length) {
-    console.warn(
-      'Armor material slot not found:',
-      materialIndex
-    );
+    console.warn('Armor material slot not found:', materialIndex);
     return;
   }
 
@@ -725,8 +687,7 @@ function downloadArmorRig() {
 
   updateArmorStatus('در حال آماده‌سازی فایل‌های خروجی...');
 
-  var mainBase =
-    armorBaseTextures[selectedArmorBase + '_1'];
+  var mainBase = armorBaseTextures[selectedArmorBase + '_1'];
 
   var legBase =
     armorBaseTextures[selectedArmorBase + '_2'] || mainBase;
@@ -741,11 +702,7 @@ function downloadArmorRig() {
 
   var palette = selectedArmorPalette
     ? armorPaletteTextures[selectedArmorPalette]
-    : (
-        selectedArmorTrim
-          ? armorPaletteTextures['trim_palette']
-          : null
-      );
+    : null;
 
   Promise.all([
     compositeArmorTexture(mainBase, mainTrim, palette),
@@ -851,11 +808,48 @@ function resetArmor() {
   var slider = armorEl('armorScale');
   var value = armorEl('asv');
 
-  if (slider) slider.value = '1';
-  if (value) value.textContent = '1.0';
+  if (slider) {
+    slider.value = '1';
+  }
+
+  if (value) {
+    value.textContent = '1.0';
+  }
 
   if (armorMesh) {
     armorMesh.scale.setScalar(1);
   }
 
-  updateAr
+  updateArmorInfo();
+  applyArmorSelection();
+}
+
+function setupArmorScale() {
+  var slider = armorEl('armorScale');
+  var value = armorEl('asv');
+
+  if (!slider) return;
+
+  slider.addEventListener('input', function() {
+    currentArmorScale = Math.max(
+      0.1,
+      parseFloat(slider.value) || 1
+    );
+
+    if (value) {
+      value.textContent = currentArmorScale.toFixed(1);
+    }
+
+    if (armorMesh) {
+      armorMesh.scale.setScalar(currentArmorScale);
+    }
+  });
+}
+
+function setupArmorButtons() {
+  var download = armorEl('armorDlBtn');
+  var reset = armorEl('armorResetBtn');
+  var resetView = armorEl('armorResetViewBtn');
+
+  if (download) {
+    download.addEventListener('click', downloadArmo
